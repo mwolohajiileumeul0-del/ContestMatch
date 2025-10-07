@@ -13,6 +13,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useToast } from "@/hooks/use-toast";
+import { useMutation } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
 
 const loginSchema = z.object({
   username: z.string().min(1, "아이디를 입력해주세요"),
@@ -29,7 +31,6 @@ interface AdminLoginDialogProps {
 
 export default function AdminLoginDialog({ open, onOpenChange, onLoginSuccess }: AdminLoginDialogProps) {
   const { toast } = useToast();
-  const [isLoading, setIsLoading] = useState(false);
 
   const form = useForm<LoginFormData>({
     resolver: zodResolver(loginSchema),
@@ -39,28 +40,32 @@ export default function AdminLoginDialog({ open, onOpenChange, onLoginSuccess }:
     },
   });
 
+  const mutation = useMutation({
+    mutationFn: async (data: LoginFormData) => {
+      const res = await apiRequest('POST', '/api/admin/login', data);
+      return await res.json();
+    },
+    onSuccess: () => {
+      toast({
+        title: "로그인 성공",
+        description: "관리자 페이지로 이동합니다.",
+      });
+      onLoginSuccess();
+      onOpenChange(false);
+      form.reset();
+    },
+    onError: (error) => {
+      console.error("Login error:", error);
+      toast({
+        title: "로그인 실패",
+        description: "아이디 또는 비밀번호가 올바르지 않습니다.",
+        variant: "destructive",
+      });
+    },
+  });
+
   const onSubmit = async (data: LoginFormData) => {
-    setIsLoading(true);
-    
-    // TODO: Replace with actual API call
-    setTimeout(() => {
-      if (data.username === "swhjoseph" && data.password === "12345") {
-        toast({
-          title: "로그인 성공",
-          description: "관리자 페이지로 이동합니다.",
-        });
-        onLoginSuccess();
-        onOpenChange(false);
-        form.reset();
-      } else {
-        toast({
-          title: "로그인 실패",
-          description: "아이디 또는 비밀번호가 올바르지 않습니다.",
-          variant: "destructive",
-        });
-      }
-      setIsLoading(false);
-    }, 500);
+    mutation.mutate(data);
   };
 
   return (
@@ -103,8 +108,8 @@ export default function AdminLoginDialog({ open, onOpenChange, onLoginSuccess }:
               )}
             />
 
-            <Button type="submit" className="w-full" disabled={isLoading} data-testid="button-admin-login">
-              {isLoading ? "로그인 중..." : "로그인"}
+            <Button type="submit" className="w-full" disabled={mutation.isPending} data-testid="button-admin-login">
+              {mutation.isPending ? "로그인 중..." : "로그인"}
             </Button>
           </form>
         </Form>

@@ -1,46 +1,33 @@
-import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { LogOut, Users, UserPlus } from "lucide-react";
-
-interface RecruitmentData {
-  id: number;
-  name: string;
-  email: string;
-  school: string;
-  department: string;
-  studentId: string;
-  phone: string;
-  fields: string[];
-  competitionName: string;
-  description: string;
-  submittedAt: string;
-}
-
-interface ApplicationData {
-  id: number;
-  name: string;
-  email: string;
-  school: string;
-  department: string;
-  studentId: string;
-  phone: string;
-  fields: string[];
-  competitionName: string;
-  introduction: string;
-  submittedAt: string;
-}
+import { useQuery } from "@tanstack/react-query";
+import type { TeamRecruitment, TeamApplication } from "@shared/schema";
 
 interface AdminDashboardProps {
   onLogout: () => void;
 }
 
 export default function AdminDashboard({ onLogout }: AdminDashboardProps) {
-  // TODO: Replace with actual API data
-  const [recruitments] = useState<RecruitmentData[]>([]);
-  const [applications] = useState<ApplicationData[]>([]);
+  const { data: recruitments = [], isLoading: loadingRecruitments } = useQuery<TeamRecruitment[]>({
+    queryKey: ['/api/recruitments'],
+  });
+
+  const { data: applications = [], isLoading: loadingApplications } = useQuery<TeamApplication[]>({
+    queryKey: ['/api/applications'],
+  });
+
+  const formatDate = (date: Date | string) => {
+    return new Date(date).toLocaleString('ko-KR', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  };
 
   return (
     <div className="min-h-screen bg-background">
@@ -76,7 +63,11 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps) {
           </TabsList>
 
           <TabsContent value="recruitments" className="mt-6">
-            {recruitments.length === 0 ? (
+            {loadingRecruitments ? (
+              <Card className="p-12 text-center">
+                <p className="text-muted-foreground">로딩 중...</p>
+              </Card>
+            ) : recruitments.length === 0 ? (
               <Card className="p-12 text-center">
                 <Users className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
                 <h3 className="text-lg font-semibold mb-2">아직 팀원 모집 신청이 없습니다</h3>
@@ -89,7 +80,7 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps) {
                     <div className="flex items-start justify-between mb-4">
                       <div>
                         <h3 className="text-lg font-semibold">{recruitment.competitionName}</h3>
-                        <p className="text-sm text-muted-foreground">{recruitment.submittedAt}</p>
+                        <p className="text-sm text-muted-foreground">{formatDate(recruitment.submittedAt)}</p>
                       </div>
                       <div className="flex flex-wrap gap-1">
                         {recruitment.fields.map((field) => (
@@ -134,7 +125,11 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps) {
           </TabsContent>
 
           <TabsContent value="applications" className="mt-6">
-            {applications.length === 0 ? (
+            {loadingApplications ? (
+              <Card className="p-12 text-center">
+                <p className="text-muted-foreground">로딩 중...</p>
+              </Card>
+            ) : applications.length === 0 ? (
               <Card className="p-12 text-center">
                 <UserPlus className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
                 <h3 className="text-lg font-semibold mb-2">아직 팀 지원 신청이 없습니다</h3>
@@ -147,7 +142,7 @@ export default function AdminDashboard({ onLogout }: AdminDashboardProps) {
                     <div className="flex items-start justify-between mb-4">
                       <div>
                         <h3 className="text-lg font-semibold">{application.competitionName}</h3>
-                        <p className="text-sm text-muted-foreground">{application.submittedAt}</p>
+                        <p className="text-sm text-muted-foreground">{formatDate(application.submittedAt)}</p>
                       </div>
                       <div className="flex flex-wrap gap-1">
                         {application.fields.map((field) => (

@@ -10,6 +10,8 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Badge } from "@/components/ui/badge";
 import { X, Plus, CheckCircle2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useMutation } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
 
 const recruitSchema = z.object({
   name: z.string().min(1, "이름을 입력해주세요"),
@@ -46,6 +48,34 @@ export default function TeamRecruitForm() {
     },
   });
 
+  const mutation = useMutation({
+    mutationFn: async (data: RecruitFormData & { fields: string[] }) => {
+      const res = await apiRequest('POST', '/api/recruitments', data);
+      return await res.json();
+    },
+    onSuccess: () => {
+      setIsSubmitted(true);
+      toast({
+        title: "신청이 완료되었습니다!",
+        description: "팀원 모집 신청이 성공적으로 제출되었습니다.",
+      });
+
+      setTimeout(() => {
+        setIsSubmitted(false);
+        form.reset();
+        setSelectedFields([]);
+      }, 3000);
+    },
+    onError: (error) => {
+      console.error("Recruitment submission error:", error);
+      toast({
+        title: "신청 실패",
+        description: "신청서 제출 중 오류가 발생했습니다. 다시 시도해주세요.",
+        variant: "destructive",
+      });
+    },
+  });
+
   const toggleField = (field: string) => {
     setSelectedFields(prev => 
       prev.includes(field) 
@@ -66,19 +96,16 @@ export default function TeamRecruitForm() {
   };
 
   const onSubmit = async (data: RecruitFormData) => {
-    console.log("Team recruitment submitted:", { ...data, fields: selectedFields });
-    
-    setIsSubmitted(true);
-    toast({
-      title: "신청이 완료되었습니다!",
-      description: "팀원 모집 신청이 성공적으로 제출되었습니다.",
-    });
+    if (selectedFields.length === 0) {
+      toast({
+        title: "모집 분야를 선택해주세요",
+        description: "최소 하나 이상의 모집 분야를 선택해야 합니다.",
+        variant: "destructive",
+      });
+      return;
+    }
 
-    setTimeout(() => {
-      setIsSubmitted(false);
-      form.reset();
-      setSelectedFields([]);
-    }, 3000);
+    mutation.mutate({ ...data, fields: selectedFields });
   };
 
   if (isSubmitted) {
@@ -260,8 +287,14 @@ export default function TeamRecruitForm() {
             )}
           />
 
-          <Button type="submit" className="w-full" size="lg" data-testid="button-submit-recruit">
-            팀원 모집 신청하기
+          <Button 
+            type="submit" 
+            className="w-full" 
+            size="lg" 
+            disabled={mutation.isPending}
+            data-testid="button-submit-recruit"
+          >
+            {mutation.isPending ? "제출 중..." : "팀원 모집 신청하기"}
           </Button>
         </form>
       </Form>
