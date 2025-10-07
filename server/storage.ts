@@ -1,38 +1,79 @@
-import { type User, type InsertUser } from "@shared/schema";
-import { randomUUID } from "crypto";
-
-// modify the interface with any CRUD methods
-// you might need
+import { 
+  users, 
+  teamRecruitments, 
+  teamApplications,
+  type User, 
+  type InsertUser,
+  type TeamRecruitment,
+  type InsertTeamRecruitment,
+  type TeamApplication,
+  type InsertTeamApplication
+} from "@shared/schema";
+import { db } from "./db";
+import { eq, desc } from "drizzle-orm";
 
 export interface IStorage {
   getUser(id: string): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
+  
+  // Team recruitment methods
+  createTeamRecruitment(recruitment: InsertTeamRecruitment): Promise<TeamRecruitment>;
+  getAllTeamRecruitments(): Promise<TeamRecruitment[]>;
+  
+  // Team application methods
+  createTeamApplication(application: InsertTeamApplication): Promise<TeamApplication>;
+  getAllTeamApplications(): Promise<TeamApplication[]>;
 }
 
-export class MemStorage implements IStorage {
-  private users: Map<string, User>;
-
-  constructor() {
-    this.users = new Map();
-  }
-
+export class DatabaseStorage implements IStorage {
   async getUser(id: string): Promise<User | undefined> {
-    return this.users.get(id);
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user || undefined;
   }
 
   async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
-    );
+    const [user] = await db.select().from(users).where(eq(users.username, username));
+    return user || undefined;
   }
 
   async createUser(insertUser: InsertUser): Promise<User> {
-    const id = randomUUID();
-    const user: User = { ...insertUser, id };
-    this.users.set(id, user);
+    const [user] = await db
+      .insert(users)
+      .values(insertUser)
+      .returning();
     return user;
+  }
+
+  async createTeamRecruitment(recruitment: InsertTeamRecruitment): Promise<TeamRecruitment> {
+    const [result] = await db
+      .insert(teamRecruitments)
+      .values(recruitment)
+      .returning();
+    return result;
+  }
+
+  async getAllTeamRecruitments(): Promise<TeamRecruitment[]> {
+    return await db
+      .select()
+      .from(teamRecruitments)
+      .orderBy(desc(teamRecruitments.submittedAt));
+  }
+
+  async createTeamApplication(application: InsertTeamApplication): Promise<TeamApplication> {
+    const [result] = await db
+      .insert(teamApplications)
+      .values(application)
+      .returning();
+    return result;
+  }
+
+  async getAllTeamApplications(): Promise<TeamApplication[]> {
+    return await db
+      .select()
+      .from(teamApplications)
+      .orderBy(desc(teamApplications.submittedAt));
   }
 }
 
-export const storage = new MemStorage();
+export const storage = new DatabaseStorage();
